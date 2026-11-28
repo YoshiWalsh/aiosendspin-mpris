@@ -16,10 +16,12 @@ from .adapter import (
     SendspinMprisAdapterTrackList,
 )
 
+from aiosendspin.models.types import PlaybackStateType
+
 if TYPE_CHECKING:
     from aiosendspin.client import SendspinClient
     from aiosendspin.models.core import GroupUpdateServerPayload, ServerStatePayload
-    from aiosendspin.models.types import MediaCommand, PlaybackStateType
+    from aiosendspin.models.types import MediaCommand
     from mpris_api.MprisService import MprisService
     from mpris_api.MprisUpdateNotifier import MprisUpdateNotifier
 
@@ -64,6 +66,8 @@ class SendspinMpris:
     _running: bool
     _listener_removers: list[Callable[[], None]]
 
+    _timer: asyncio.TimerHandle | None
+
     def __init__(
         self, client: SendspinClient, name: str = "Sendspin", desktop_entry: str | None = None
     ) -> None:
@@ -90,6 +94,9 @@ class SendspinMpris:
         self._update_notifier = None
         self._running = False
         self._listener_removers = []
+
+        self._timer = None
+        self._timer_interval = 0.025
 
     def start(self) -> None:
         """Start the MPRIS D-Bus service and attach listeners to the client.
@@ -262,11 +269,22 @@ class SendspinMpris:
                 "MPRIS update notifier not initialized; cannot emit playback state change"
             )
             return
+        
+        if state == PlaybackStateType.PLAYING and not self._timer:
+            self._timer = self._loop.call_later(self._timer_interval, self.update_progress)
+        if state != PlaybackStateType.PLAYING and self._timer:
+            self._timer.cancel()
+            self._timer = None
 
         try:
             self._update_notifier.emitterPlayer.emitPropertyChangeAll()
         except Exception:
             _LOGGER.debug("Failed to emit MPRIS playback state change", exc_info=True)
+
+    def update_progress(self) -> None:
+        """Periodically update playback position during playback."""
+        self.set_progress(self._client.current_track_position())
+        self._timer = self._loop.call_later(self._timer_interval, self.update_progress)
 
     def set_volume(self, volume: int, *, muted: bool = False) -> None:
         """Update group volume.
