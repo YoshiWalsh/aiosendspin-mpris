@@ -37,7 +37,6 @@ if sys.platform == "linux":
 
         MPRIS_AVAILABLE = True  # pyright: ignore[reportConstantRedefinition]
     except ImportError as e:
-        _LOGGER.debug(e)
         pass
 
 if not MPRIS_AVAILABLE:

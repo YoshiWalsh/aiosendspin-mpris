@@ -16,12 +16,10 @@ from .adapter import (
     SendspinMprisAdapterTrackList,
 )
 
-from aiosendspin.models.types import PlaybackStateType
-
 if TYPE_CHECKING:
     from aiosendspin.client import SendspinClient
     from aiosendspin.models.core import GroupUpdateServerPayload, ServerStatePayload
-    from aiosendspin.models.types import MediaCommand
+    from aiosendspin.models.types import MediaCommand, PlaybackStateType
     from mpris_api.MprisService import MprisService
     from mpris_api.MprisUpdateNotifier import MprisUpdateNotifier
 
