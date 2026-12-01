@@ -93,9 +93,6 @@ class SendspinMpris:
         self._running = False
         self._listener_removers = []
 
-        self._timer = None
-        self._timer_interval = 0.025
-
     def start(self) -> None:
         """Start the MPRIS D-Bus service and attach listeners to the client.
 
