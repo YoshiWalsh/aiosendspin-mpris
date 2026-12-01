@@ -254,8 +254,6 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
         """Return current playback state."""
         if self._state.playback_state == PlaybackStateType.PLAYING:
             return MprisPlaybackStatus.PLAYING
-        if self._state.playback_state == PlaybackStateType.PAUSED:
-            return MprisPlaybackStatus.PAUSED
         return MprisPlaybackStatus.STOPPED
 
     @override
