@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, override
 
-from aiosendspin.models.types import MediaCommand, PlaybackStateType
+from aiosendspin.models.types import MediaCommand, PlaybackStateType, RepeatMode
 
 if TYPE_CHECKING:
     from aiosendspin.client import SendspinClient
@@ -85,6 +85,9 @@ class MprisState:
     album: str | None = None
     duration_ms: int | None = None
     progress_ms: int | None = None
+    shuffle: bool = False
+    repeat: RepeatMode = RepeatMode.OFF
+
 
 
 class SendspinMprisAdapterRoot(IMprisAdapterRoot):
@@ -203,7 +206,7 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
     @override
     def canSeek(self) -> bool:
         """Return whether seeking is supported."""
-        return False
+        return MediaCommand.SEEK in self._state.supported_commands
 
     @override
     def getMinimumRate(self) -> float:
@@ -265,21 +268,43 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
 
     @override
     def getLoopStatus(self) -> MprisLoopStatus:
-        """Return loop status (not supported, always None)."""
-        return MprisLoopStatus.NONE
+        """Return loop status."""
+
+        match self._state.repeat:
+            case RepeatMode.ALL:
+                return MprisLoopStatus.PLAYLIST
+
+            case RepeatMode.ONE:
+                return MprisLoopStatus.TRACK
+
+            # case RepeatMode.OFF:
+            case _:
+                return MprisLoopStatus.NONE
 
     @override
     def setLoopStatus(self, value: MprisLoopStatus) -> None:
-        """Set loop status (not supported)."""
+        """Set loop status."""
+
+        match value:
+            case MprisLoopStatus.PLAYLIST:
+                self._dispatch_command(MediaCommand.REPEAT_ALL)
+            case MprisLoopStatus.TRACK:
+                self._dispatch_command(MediaCommand.REPEAT_ONE)
+            case MprisLoopStatus.NONE:
+                self._dispatch_command(MediaCommand.REPEAT_OFF)
 
     @override
     def isShuffle(self) -> bool:
         """Return whether shuffle is enabled."""
-        return False
+        return self._state.shuffle
 
     @override
     def setShuffle(self, value: bool) -> None:
-        """Set shuffle state (not supported)."""
+        """Set shuffle state."""
+        if value:
+            self._dispatch_command(MediaCommand.SHUFFLE)
+        else:
+            self._dispatch_command(MediaCommand.UNSHUFFLE)
 
     @override
     def stop(self) -> None:
@@ -308,19 +333,39 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
 
     @override
     def seek(self, position: Microseconds, trackId: str | None = None) -> None:
-        """Seek to position (not supported)."""
+        """Seek to position."""
+
+        currentTrackId = "sendspin_track_current"
+
+        position_ms = position / 1000
+
+        # Per MPRIS spec, discard seek request as stale if trackId
+        # is provided but does not match the current track
+        if trackId and trackId != currentTrackId:
+            _LOGGER.debug(trackId)
+            return
+
+        self._dispatch_command(MediaCommand.SEEK, position_ms=position_ms)
+
+        
 
     @override
     def openUri(self, uri: str) -> None:
         """Open URI (not supported)."""
 
     def _dispatch_command(
-        self, command: MediaCommand, *, volume: int | None = None, mute: bool | None = None
+        self,
+        command: MediaCommand,
+        *,
+        volume: int | None = None,
+        mute: bool | None = None,
+        position_ms: int | None = None,
+        offset_ms: int | None = None,
     ) -> None:
         """Dispatch command to async handler via thread-safe mechanism."""
         try:
             _ = asyncio.run_coroutine_threadsafe(
-                self._client.send_group_command(command, volume=volume, mute=mute),
+                self._client.send_group_command(command, volume=volume, mute=mute, position_ms=position_ms, offset_ms=offset_ms),
                 self._loop,
             )
         except RuntimeError:
