@@ -66,8 +66,6 @@ class SendspinMpris:
     _running: bool
     _listener_removers: list[Callable[[], None]]
 
-    _timer: asyncio.TimerHandle | None
-
     def __init__(
         self, client: SendspinClient, name: str = "Sendspin", desktop_entry: str | None = None
     ) -> None:
@@ -210,16 +208,11 @@ class SendspinMpris:
 
         # Extract duration from progress if available
         duration_ms = self._state.duration_ms
-        progress_ms = self._state.progress_ms
 
         if not isinstance(metadata.progress, UndefinedField) and metadata.progress is not None:
             duration_ms = metadata.progress.track_duration
-            progress_ms = metadata.progress.track_progress
 
         self.set_metadata(title=title, artist=artist, album=album, duration_ms=duration_ms)
-
-        if progress_ms is not None:
-            self.set_progress(progress_ms)
 
     def _on_group_update(self, payload: GroupUpdateServerPayload) -> None:
         """Handle group update (playback state) from the client."""
@@ -256,10 +249,6 @@ class SendspinMpris:
         except Exception:
             _LOGGER.debug("Failed to emit MPRIS metadata change", exc_info=True)
 
-    def set_progress(self, progress_ms: int | None) -> None:
-        """Update track progress."""
-        self._state.progress_ms = progress_ms
-
     def set_playback_state(self, state: PlaybackStateType) -> None:
         """Update playback state."""
         self._state.playback_state = state
@@ -269,22 +258,11 @@ class SendspinMpris:
                 "MPRIS update notifier not initialized; cannot emit playback state change"
             )
             return
-        
-        if state == PlaybackStateType.PLAYING and not self._timer:
-            self._timer = self._loop.call_later(self._timer_interval, self.update_progress)
-        if state != PlaybackStateType.PLAYING and self._timer:
-            self._timer.cancel()
-            self._timer = None
 
         try:
             self._update_notifier.emitterPlayer.emitPropertyChangeAll()
         except Exception:
             _LOGGER.debug("Failed to emit MPRIS playback state change", exc_info=True)
-
-    def update_progress(self) -> None:
-        """Periodically update playback position during playback."""
-        self.set_progress(self._client.current_track_position())
-        self._timer = self._loop.call_later(self._timer_interval, self.update_progress)
 
     def set_volume(self, volume: int, *, muted: bool = False) -> None:
         """Update group volume.
