@@ -36,7 +36,7 @@ if sys.platform == "linux":
         from tunit.unit import Microseconds
 
         MPRIS_AVAILABLE = True  # pyright: ignore[reportConstantRedefinition]
-    except ImportError as e:
+    except ImportError:
         pass
 
 if not MPRIS_AVAILABLE:
