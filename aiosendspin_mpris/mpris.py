@@ -7,6 +7,8 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from aiosendspin.models.types import UndefinedField
+
 from .adapter import (
     MPRIS_AVAILABLE,
     MprisState,
@@ -180,25 +182,26 @@ class SendspinMpris:
 
         _LOGGER.debug("Attached MPRIS listeners to SendspinClient")
 
-    def _on_metadata_update(self, payload: ServerStatePayload) -> None:
+    def _on_metadata_update(self, payload: ServerStatePayload | None) -> None:
         """Handle metadata updates from the client."""
-        from aiosendspin.models.types import UndefinedField
+        if payload is None:
+            return
 
         metadata = payload.metadata
-        if metadata is None:
+        if isinstance(metadata, UndefinedField):
             return
 
         # Extract metadata fields
         title = (
-            metadata.title if not isinstance(metadata.title, UndefinedField) else self._state.title
+            metadata.title if metadata.title is not None else self._state.title
         )
         artist = (
             metadata.artist
-            if not isinstance(metadata.artist, UndefinedField)
+            if metadata.artist is not UndefinedField
             else self._state.artist
         )
         album = (
-            metadata.album if not isinstance(metadata.album, UndefinedField) else self._state.album
+            metadata.album if metadata.album is not None else self._state.album
         )
 
         # Extract duration from progress if available
@@ -214,10 +217,13 @@ class SendspinMpris:
         if payload.playback_state is not None:
             self.set_playback_state(payload.playback_state)
 
-    def _on_controller_state(self, payload: ServerStatePayload) -> None:
+    def _on_controller_state(self, payload: ServerStatePayload | None) -> None:
         """Handle controller state updates from the client."""
+        if payload is None:
+            return
+
         controller = payload.controller
-        if controller is None:
+        if isinstance(controller, UndefinedField):
             return
         self.set_supported_commands(set(controller.supported_commands))
         self.set_volume(controller.volume, muted=controller.muted)
