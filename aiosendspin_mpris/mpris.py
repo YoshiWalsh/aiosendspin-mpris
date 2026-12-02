@@ -18,7 +18,7 @@ from .adapter import (
 
 if TYPE_CHECKING:
     from aiosendspin.client import SendspinClient
-    from aiosendspin.models.core import GroupUpdateServerPayload, ServerStatePayload
+    from aiosendspin.models.core import GroupUpdatePayload, ServerStatePayload
     from aiosendspin.models.types import MediaCommand, PlaybackStateType
     from mpris_api.MprisService import MprisService
     from mpris_api.MprisUpdateNotifier import MprisUpdateNotifier
@@ -209,7 +209,7 @@ class SendspinMpris:
 
         self.set_metadata(title=title, artist=artist, album=album, duration_ms=duration_ms)
 
-    def _on_group_update(self, payload: GroupUpdateServerPayload) -> None:
+    def _on_group_update(self, payload: GroupUpdatePayload) -> None:
         """Handle group update (playback state) from the client."""
         if payload.playback_state is not None:
             self.set_playback_state(payload.playback_state)
