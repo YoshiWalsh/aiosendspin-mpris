@@ -186,7 +186,6 @@ class SendspinMpris:
 
         if payload is None:
             # Metadata role removed; clear stale metadata
-            self.set_progress(None)
             self.set_metadata()
             return
         metadata = payload.metadata
@@ -208,16 +207,11 @@ class SendspinMpris:
 
         # Extract duration from progress if available
         duration_ms = self._state.duration_ms
-        progress_ms = self._state.progress_ms
 
         if not isinstance(metadata.progress, UndefinedField) and metadata.progress is not None:
             duration_ms = metadata.progress.track_duration
-            progress_ms = metadata.progress.track_progress
 
         self.set_metadata(title=title, artist=artist, album=album, duration_ms=duration_ms)
-
-        if progress_ms is not None:
-            self.set_progress(progress_ms)
 
     def _on_group_update(self, payload: GroupUpdatePayload) -> None:
         """Handle group update (playback state) from the client."""
@@ -259,10 +253,6 @@ class SendspinMpris:
             self._update_notifier.emitterPlayer.emitPropertyChangeAll()
         except Exception:
             _LOGGER.debug("Failed to emit MPRIS metadata change", exc_info=True)
-
-    def set_progress(self, progress_ms: int | None) -> None:
-        """Update track progress."""
-        self._state.progress_ms = progress_ms
 
     def set_playback_state(self, state: PlaybackStateType) -> None:
         """Update playback state."""
