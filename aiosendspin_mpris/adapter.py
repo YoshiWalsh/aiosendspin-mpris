@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, override
 
 from aiosendspin.models.types import MediaCommand, PlaybackStateType, RepeatMode
+from tunit.unit import Milliseconds
 
 if TYPE_CHECKING:
     from aiosendspin.client import SendspinClient
@@ -267,7 +268,6 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
     @override
     def getLoopStatus(self) -> MprisLoopStatus:
         """Return loop status."""
-
         match self._state.repeat:
             case RepeatMode.ALL:
                 return MprisLoopStatus.PLAYLIST
@@ -275,19 +275,19 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
             case RepeatMode.ONE:
                 return MprisLoopStatus.TRACK
 
-            # case RepeatMode.OFF:
-            case _:
+            case RepeatMode.OFF:
                 return MprisLoopStatus.NONE
 
     @override
     def setLoopStatus(self, value: MprisLoopStatus) -> None:
         """Set loop status."""
-
         match value:
             case MprisLoopStatus.PLAYLIST:
                 self._dispatch_command(MediaCommand.REPEAT_ALL)
+
             case MprisLoopStatus.TRACK:
                 self._dispatch_command(MediaCommand.REPEAT_ONE)
+
             case MprisLoopStatus.NONE:
                 self._dispatch_command(MediaCommand.REPEAT_OFF)
 
@@ -332,20 +332,17 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
     @override
     def seek(self, position: Microseconds, trackId: str | None = None) -> None:
         """Seek to position."""
+        current_track_id = "sendspin_track_current"
 
-        currentTrackId = "sendspin_track_current"
-
-        position_ms = position / 1000
+        position_ms = Milliseconds(position / 1000)
 
         # Per MPRIS spec, discard seek request as stale if trackId
         # is provided but does not match the current track
-        if trackId and trackId != currentTrackId:
+        if trackId and trackId != current_track_id:
             _LOGGER.debug(trackId)
             return
 
-        self._dispatch_command(MediaCommand.SEEK, position_ms=position_ms)
-
-        
+        self._dispatch_command(MediaCommand.SEEK, position_ms=int(position_ms))
 
     @override
     def openUri(self, uri: str) -> None:
@@ -363,7 +360,13 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
         """Dispatch command to async handler via thread-safe mechanism."""
         try:
             _ = asyncio.run_coroutine_threadsafe(
-                self._client.send_group_command(command, volume=volume, mute=mute, position_ms=position_ms, offset_ms=offset_ms),
+                self._client.send_group_command(
+                    command,
+                    volume=volume,
+                    mute=mute,
+                    position_ms=position_ms,
+                    offset_ms=offset_ms
+                ),
                 self._loop,
             )
         except RuntimeError:
