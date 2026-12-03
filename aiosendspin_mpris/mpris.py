@@ -186,7 +186,6 @@ class SendspinMpris:
 
         if payload is None:
             # Metadata role removed; clear stale metadata
-            self.set_progress(None)
             self.set_metadata()
             return
         metadata = payload.metadata
