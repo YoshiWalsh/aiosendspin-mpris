@@ -89,7 +89,6 @@ class MprisState:
     repeat: RepeatMode = RepeatMode.OFF
 
 
-
 class SendspinMprisAdapterRoot(IMprisAdapterRoot):
     """Adapter for the MPRIS Root interface (org.mpris.MediaPlayer2)."""
 
@@ -360,11 +359,7 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
         try:
             _ = asyncio.run_coroutine_threadsafe(
                 self._client.send_group_command(
-                    command,
-                    volume=volume,
-                    mute=mute,
-                    position_ms=position_ms,
-                    offset_ms=offset_ms
+                    command, volume=volume, mute=mute, position_ms=position_ms, offset_ms=offset_ms
                 ),
                 self._loop,
             )
