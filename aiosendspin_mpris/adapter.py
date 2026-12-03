@@ -85,7 +85,6 @@ class MprisState:
     artist: str | None = None
     album: str | None = None
     duration_ms: int | None = None
-    progress_ms: int | None = None
     shuffle: bool = False
     repeat: RepeatMode = RepeatMode.OFF
 
@@ -263,7 +262,7 @@ class SendspinMprisAdapterPlayer(IMprisAdapterPlayer):
     @override
     def getPosition(self) -> Microseconds:
         """Return current track position in microseconds."""
-        return Microseconds((self._state.progress_ms or 0) * 1000)
+        return Microseconds((self._client.current_track_position() or 0) * 1000)
 
     @override
     def getLoopStatus(self) -> MprisLoopStatus:
